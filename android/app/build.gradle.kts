@@ -11,7 +11,7 @@ val thirdPartyDir: File = File(portDir, "third_party")
 fun prop(name: String): String? = (findProperty(name) as String?)?.takeIf { it.isNotBlank() }
 
 val abiList = (prop("th01.abis") ?: "arm64-v8a").split(',').map { it.trim() }.filter { it.isNotEmpty() }
-val appVersion = prop("th01.versionName") ?: "1.3.0"
+val appVersion = prop("th01.versionName") ?: "1.4.0"
 val appChannel = prop("th01.channel") ?: "release"
 
 fun keyConfig(): Map<String, Any> {
@@ -39,7 +39,7 @@ android {
         applicationId = "com.zun.th01"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10031
+        versionCode = 10032
         versionName = appVersion
         ndk { abiFilters += abiList }
         externalNativeBuild {

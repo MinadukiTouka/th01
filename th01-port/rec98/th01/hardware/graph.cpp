@@ -240,14 +240,12 @@ void z_graph_clear_0(void)
 void graph_copy_page_to_other(page_t src)
 {
 	page_t dst = (src ^ 1);
-	for(screen_y_t y = 0; y < RES_Y; y++) {
-		for(int plane = 0; plane < PLANE_COUNT; plane++) {
-			memcpy(
-				port_video_plane(dst, plane) + (y * ROW_SIZE),
-				port_video_plane(src, plane) + (y * ROW_SIZE),
-				ROW_SIZE
-			);
-		}
+	for(int plane = 0; plane < PLANE_COUNT; plane++) {
+		memcpy(
+			port_video_plane(dst, plane),
+			port_video_plane(src, plane),
+			RES_Y * ROW_SIZE
+		);
 	}
 }
 /// --------------------

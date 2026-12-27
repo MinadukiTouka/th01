@@ -92,25 +92,67 @@ static void handle_event(const SDL_Event &e)
     }
 }
 
+// Two-pixel palette lookup for the planar VRAM -> RGBA conversion.  Each
+// index contains the color bits of two adjacent pixels, so one row byte can
+// be converted with four table lookups instead of eight bit-by-bit palette
+// lookups across four planes.
+static uint64_t g_pair_lut[256];
+
+static void rebuild_pair_lut()
+{
+    uint32_t pal[16];
+    for (int c = 0; c < 16; c++) {
+        uint8_t r = (uint8_t)(z_Palettes[c].v[0] * 17);
+        uint8_t g = (uint8_t)(z_Palettes[c].v[1] * 17);
+        uint8_t b = (uint8_t)(z_Palettes[c].v[2] * 17);
+        pal[c] = 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+    }
+    for (int idx = 0; idx < 256; idx++) {
+        int c0 = ((idx >> 1) & 1) | (((idx >> 3) & 1) << 1) |
+                 (((idx >> 5) & 1) << 2) | (((idx >> 7) & 1) << 3);
+        int c1 = (idx & 1) | (((idx >> 2) & 1) << 1) |
+                 (((idx >> 4) & 1) << 2) | (((idx >> 6) & 1) << 3);
+        g_pair_lut[idx] = (uint64_t)pal[c0] | ((uint64_t)pal[c1] << 32);
+    }
+}
+
 static void present_frame()
 {
     SDL_Event e;
     while (SDL_PollEvent(&e)) handle_event(e);
 
     int page = port_video_show_page();
+    rebuild_pair_lut();
+
+    const uint8_t *p0 = port_video_plane(page, 0);
+    const uint8_t *p1 = port_video_plane(page, 1);
+    const uint8_t *p2 = port_video_plane(page, 2);
+    const uint8_t *p3 = port_video_plane(page, 3);
+
     for (int y = 0; y < 400; y++) {
-        for (int x = 0; x < 640; x++) {
-            int off = (y * 80) + (x >> 3);
-            uint8_t bit = (uint8_t)(0x80 >> (x & 7));
-            int col = 0;
-            if (port_video_plane(page, 0)[off] & bit) col |= 1;
-            if (port_video_plane(page, 1)[off] & bit) col |= 2;
-            if (port_video_plane(page, 2)[off] & bit) col |= 4;
-            if (port_video_plane(page, 3)[off] & bit) col |= 8;
-            uint8_t r = (uint8_t)(z_Palettes[col].v[0] * 17);
-            uint8_t g = (uint8_t)(z_Palettes[col].v[1] * 17);
-            uint8_t b = (uint8_t)(z_Palettes[col].v[2] * 17);
-            g_rgba[y * 640 + x] = (uint32_t)(0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b);
+        const uint8_t *r0 = p0 + y * 80;
+        const uint8_t *r1 = p1 + y * 80;
+        const uint8_t *r2 = p2 + y * 80;
+        const uint8_t *r3 = p3 + y * 80;
+        uint64_t *dst = reinterpret_cast<uint64_t *>(g_rgba + y * 640);
+        for (int bx = 0; bx < 80; bx++) {
+            const uint8_t b0 = r0[bx], b1 = r1[bx], b2 = r2[bx], b3 = r3[bx];
+            dst[bx * 4 + 0] = g_pair_lut[
+                ((b0 >> 6) & 3) | (((b1 >> 6) & 3) << 2) |
+                (((b2 >> 6) & 3) << 4) | (((b3 >> 6) & 3) << 6)
+            ];
+            dst[bx * 4 + 1] = g_pair_lut[
+                ((b0 >> 4) & 3) | (((b1 >> 4) & 3) << 2) |
+                (((b2 >> 4) & 3) << 4) | (((b3 >> 4) & 3) << 6)
+            ];
+            dst[bx * 4 + 2] = g_pair_lut[
+                ((b0 >> 2) & 3) | (((b1 >> 2) & 3) << 2) |
+                (((b2 >> 2) & 3) << 4) | (((b3 >> 2) & 3) << 6)
+            ];
+            dst[bx * 4 + 3] = g_pair_lut[
+                (b0 & 3) | ((b1 & 3) << 2) |
+                ((b2 & 3) << 4) | ((b3 & 3) << 6)
+            ];
         }
     }
     SDL_UpdateTexture(g_texture, nullptr, g_rgba, 640 * 4);

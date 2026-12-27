@@ -551,6 +551,7 @@ int main_main(int, const char *[])
 				switch(boss_id) {
 				case BID_SINGYOKU:
 					singyoku_main();
+					route = resident->route;
 					break;
 
 				case BID_MIMA:
@@ -628,7 +629,7 @@ int main_main(int, const char *[])
 				invincibility_sprites_update_and_render(player_invincible);
 
 				switch(boss_id) {
-				case BID_SINGYOKU:   	singyoku_main();   	break;
+				case BID_SINGYOKU:   	singyoku_main();   	route = resident->route;   	break;
 				case BID_YUUGENMAGAN:	yuugenmagan_main();	break;
 				case BID_MIMA:       	mima_main();       	break;
 				case BID_KIKURI:     	kikuri_main();     	break;
@@ -757,6 +758,13 @@ int main_main(int, const char *[])
 			stageobj_bgs_free();
 			cards.free();
 			obstacles.free();
+			// Unlike the DOS build, the portable host cannot exec a new
+			// process. Return to the host entry loop so it re-enters
+			// main_main with the updated route/stage instead of continuing
+			// with the old local route and scene_id.
+			if(port_entrypoint_has_pending()) {
+				return 0;
+			}
 		} else {
 			break;
 		}

@@ -1,4 +1,4 @@
-﻿// PC-98 glyph provider.
+// PC-98 glyph provider.
 //
 // Android: rasterizes glyphs from the system CJK font with FreeType.
 // Desktop: blank fallback (the desktop harness is for logic/VRAM validation).
@@ -16,6 +16,37 @@ extern const uint32_t th01_jis2uni[94 * 94];
 static FT_Library g_lib;
 static FT_Face g_face;
 static bool g_tried;
+
+// Rasterizing a glyph with FreeType is orders of magnitude more expensive
+// than blitting its 16 rows into VRAM.  The HUD redraws the same digits and
+// labels every frame, so cache the mono rows by JIS/codepoint.
+struct GlyphCacheEntry {
+    uint16_t key;
+    bool valid;
+    uint16_t rows[16];
+};
+static GlyphCacheEntry g_glyph_cache[512];
+static GlyphCacheEntry g_ank_cache[256];
+
+static bool glyph_cache_get(
+    GlyphCacheEntry *cache, int count, uint16_t key, uint16_t rows[16]
+) {
+    int slot = key % count;
+    GlyphCacheEntry &e = cache[slot];
+    if (!e.valid || e.key != key) return false;
+    memcpy(rows, e.rows, sizeof(e.rows));
+    return true;
+}
+
+static void glyph_cache_put(
+    GlyphCacheEntry *cache, int count, uint16_t key, const uint16_t rows[16]
+) {
+    int slot = key % count;
+    GlyphCacheEntry &e = cache[slot];
+    e.valid = true;
+    e.key = key;
+    memcpy(e.rows, rows, sizeof(e.rows));
+}
 
 static void ensure_face()
 {
@@ -80,22 +111,27 @@ void font_read(font_glyph_t &glyph, jis_t jis)
     glyph.tag.h = GLYPH_H;
     glyph.tag.w = GLYPH_FULL_W;
 #if defined(__ANDROID__)
+    uint16_t rows[16];
     // JIS row 0x29 is ZUN's halfwidth ANK block.
     if ((uint16_t)jis >= 0x2900 && (uint16_t)jis <= 0x29FF) {
         uint32_t cp = (uint16_t)jis - 0x2900;
         if (cp == 0) cp = ' ';
-        uint16_t rows[16];
-        render_unicode(cp, 8, 16, rows);
+        if (!glyph_cache_get(g_ank_cache, 256, (uint16_t)jis, rows)) {
+            render_unicode(cp, 8, 16, rows);
+            glyph_cache_put(g_ank_cache, 256, (uint16_t)jis, rows);
+        }
         glyph.tag.w = GLYPH_HALF_W;
         for (int i = 0; i < 16; i++) {
             glyph.ank_8x16.row[i] = (uint8_t)(rows[i] >> 8);
         }
         return;
     }
-    uint32_t cp = jis_to_unicode((uint16_t)jis);
-    if (!cp) cp = ' ';
-    uint16_t rows[16];
-    render_unicode(cp, 16, 16, rows);
+    if (!glyph_cache_get(g_glyph_cache, 512, (uint16_t)jis, rows)) {
+        uint32_t cp = jis_to_unicode((uint16_t)jis);
+        if (!cp) cp = ' ';
+        render_unicode(cp, 16, 16, rows);
+        glyph_cache_put(g_glyph_cache, 512, (uint16_t)jis, rows);
+    }
     for (int i = 0; i < 16; i++) {
         glyph.kanji.row[i] = (uint16_t)((rows[i] >> 8) | (rows[i] << 8));
     }
@@ -116,10 +152,14 @@ void font_read(font_glyph_ank_8x16_t &glyph, ank_t ank)
     glyph.h = GLYPH_H;
     glyph.w = GLYPH_HALF_W;
 #if defined(__ANDROID__)
-    uint32_t cp = ank;
-    if (ank >= 0xA1 && ank <= 0xDF) cp = 0xFF61 + (ank - 0xA1);
     uint16_t rows[16];
-    render_unicode(cp, 8, 16, rows);
+    uint16_t key = (uint16_t)0x8000 | ank;
+    if (!glyph_cache_get(g_ank_cache, 256, key, rows)) {
+        uint32_t cp = ank;
+        if (ank >= 0xA1 && ank <= 0xDF) cp = 0xFF61 + (ank - 0xA1);
+        render_unicode(cp, 8, 16, rows);
+        glyph_cache_put(g_ank_cache, 256, key, rows);
+    }
     for (int i = 0; i < 16; i++) glyph.dots.row[i] = (uint8_t)(rows[i] >> 8);
 #endif
 }

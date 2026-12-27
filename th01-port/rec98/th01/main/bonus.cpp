@@ -415,6 +415,11 @@ void stagebonus_animate(int stage_num)
 	input_shot = true;
 	input_ok = true;
 	while((input_shot == true) && (input_ok == true)) {
+		// Present the completed score sheet once before waiting for a key
+		// release.  Without a frame step here, the box animation was the last
+		// presented image and the text drawn afterwards never reached the
+		// screen.
+		frame_delay(1);
 		input_sense(false);
 	}
 
@@ -517,6 +522,9 @@ void totle_animate(int stage_num)
 	input_ok = true;
 
 	while((input_shot == true) && (input_ok == true)) {
+		// Same presentation fix as stagebonus_animate(): the final score
+		// digits are drawn after the last animation delay.
+		frame_delay(1);
 		input_sense(false);
 	}
 

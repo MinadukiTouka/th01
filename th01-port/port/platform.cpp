@@ -54,25 +54,34 @@ static void blit_write(seg_t plane_seg)
     }
     const uint8_t *src = (const uint8_t *)blit_source.dots_start.fp;
     if (!src) return;
-    uint8_t *dst = VRAM_PLANE[plane] + blit_state.vo;
-    int w = blit_state.w_clipped;
-    int h = blit_state.h_clipped;
-    int soff = blit_state.sprite_offset;
-    uint8_t col = port_grcg_color();
+    const int w = blit_state.w_clipped;
+    const int h = blit_state.h_clipped;
+    const int soff = blit_state.sprite_offset;
+    const uint8_t col = port_grcg_color();
+    const bool set_b = (col & 0x1) != 0;
+    const bool set_r = (col & 0x2) != 0;
+    const bool set_g = (col & 0x4) != 0;
+    const bool set_e = (col & 0x8) != 0;
+    // Keep the plane base pointers hot; recreating them for every byte was
+    // needlessly expensive in the software VRAM blitter.
+    uint8_t *plane_b = VRAM_PLANE_B + blit_state.vo;
+    uint8_t *plane_r = VRAM_PLANE_R + blit_state.vo;
+    uint8_t *plane_g = VRAM_PLANE_G + blit_state.vo;
+    uint8_t *plane_e = VRAM_PLANE_E + blit_state.vo;
 
     for (int y = 0; y < h; y++) {
         const uint8_t *s = src + soff + y * blit_source.stride;
-        uint8_t *d = dst + y * ROW_SIZE;
+        uint8_t *bb = plane_b + y * ROW_SIZE;
+        uint8_t *rb = plane_r + y * ROW_SIZE;
+        uint8_t *gb = plane_g + y * ROW_SIZE;
+        uint8_t *eb = plane_e + y * ROW_SIZE;
         for (int x = 0; x < w; x++) {
-            uint8_t mask = s[x];
+            const uint8_t mask = s[x];
             if (!mask) continue;
-            if (col & 0x1) d[x] |= mask; else d[x] &= ~mask;
-            if (col & 0x2) VRAM_PLANE_R[blit_state.vo + y * ROW_SIZE + x] |= mask;
-            else           VRAM_PLANE_R[blit_state.vo + y * ROW_SIZE + x] &= ~mask;
-            if (col & 0x4) VRAM_PLANE_G[blit_state.vo + y * ROW_SIZE + x] |= mask;
-            else           VRAM_PLANE_G[blit_state.vo + y * ROW_SIZE + x] &= ~mask;
-            if (col & 0x8) VRAM_PLANE_E[blit_state.vo + y * ROW_SIZE + x] |= mask;
-            else           VRAM_PLANE_E[blit_state.vo + y * ROW_SIZE + x] &= ~mask;
+            if (set_b) bb[x] |= mask; else bb[x] &= (uint8_t)~mask;
+            if (set_r) rb[x] |= mask; else rb[x] &= (uint8_t)~mask;
+            if (set_g) gb[x] |= mask; else gb[x] &= (uint8_t)~mask;
+            if (set_e) eb[x] |= mask; else eb[x] &= (uint8_t)~mask;
         }
     }
 }

@@ -22,6 +22,7 @@
 - [x] 名称/分数文本 Shift-JIS 修正，中文/日文全角字形正常
 - [x] Android 上关闭 Z/X 双击 Bomb，只保留 B 键
 - [x] `1.3.0` APK 构建通过（`versionCode 10031`）
+- [x] `1.4.0` APK 构建通过（性能优化、续关路线修复、关卡结算文字显示修复；`versionCode 10032`）
 
 ## 目录
 
@@ -38,7 +39,7 @@
 
 ## 下载
 
-当前版本：[`v1.3.0`](https://github.com/MinadukiTouka/th01/releases/tag/v1.3.0)（`th01-1.3.0-android-apk.apk`，`versionCode 10031`）。
+当前版本：[`v1.4.0`](https://github.com/MinadukiTouka/th01/releases/tag/v1.4.0)（`th01-1.4.0-android-apk.apk`，`versionCode 10032`）。
 
 ## 构建
 
@@ -60,7 +61,7 @@ gradle assembleRelease
 
 ## 版本
 
-当前内部版本：`1.3.0` / `10031`。历史构建记录见 [`docs/03-进度记录.md`](docs/03-进度记录.md)。
+当前内部版本：`1.4.0` / `10032`。历史构建记录见 [`docs/03-进度记录.md`](docs/03-进度记录.md)。
 
 ## 法律声明
 

@@ -98,6 +98,14 @@ void port_grcg_write(int offset, uint32_t src, int bit_count)
     }
     for (int i = 0; i < bytes; i++) {
         uint8_t mask = (uint8_t)(src >> (8 * i));
+        if (mask == 0x00) continue;
+        if (mask == 0xFF) {
+            VRAM_PLANE_B[offset + i] = g_grcg_tile[0];
+            VRAM_PLANE_R[offset + i] = g_grcg_tile[1];
+            VRAM_PLANE_G[offset + i] = g_grcg_tile[2];
+            VRAM_PLANE_E[offset + i] = g_grcg_tile[3];
+            continue;
+        }
         for (int p = 0; p < PLANE_COUNT; p++) {
             uint8_t *dst = VRAM_PLANE[p] + offset + i;
             *dst = (uint8_t)((*dst & (uint8_t)~mask) | (g_grcg_tile[p] & mask));
